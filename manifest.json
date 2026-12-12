@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "PinHeat: Google Maps Rank, Place ID & Review Link",
+  "short_name": "PinHeat",
+  "version": "1.1.0",
+  "description": "See each business's rank in Google Maps results. Copy its Place ID, CID and review link, or export the list with phones. Free.",
+  "homepage_url": "https://pinheat.com/",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "PinHeat for Google Maps",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.google.com/maps/*",
+        "https://maps.google.com/*",
+        "https://www.google.co.uk/maps/*",
+        "https://www.google.ca/maps/*",
+        "https://www.google.com.au/maps/*",
+        "https://www.google.co.nz/maps/*",
+        "https://www.google.ie/maps/*",
+        "https://www.google.co.in/maps/*",
+        "https://www.google.co.id/maps/*",
+        "https://www.google.com.sg/maps/*",
+        "https://www.google.com.my/maps/*",
+        "https://www.google.com.ph/maps/*",
+        "https://www.google.co.za/maps/*",
+        "https://www.google.de/maps/*",
+        "https://www.google.at/maps/*",
+        "https://www.google.ch/maps/*",
+        "https://www.google.fr/maps/*",
+        "https://www.google.be/maps/*",
+        "https://www.google.nl/maps/*",
+        "https://www.google.es/maps/*",
+        "https://www.google.pt/maps/*",
+        "https://www.google.it/maps/*",
+        "https://www.google.pl/maps/*",
+        "https://www.google.se/maps/*",
+        "https://www.google.dk/maps/*",
+        "https://www.google.no/maps/*",
+        "https://www.google.fi/maps/*",
+        "https://www.google.com.br/maps/*",
+        "https://www.google.com.mx/maps/*",
+        "https://www.google.com.ar/maps/*",
+        "https://www.google.ae/maps/*",
+        "https://www.google.com.tr/maps/*",
+        "https://www.google.co.jp/maps/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

@@ -1,0 +1,58 @@
+# PinHeat for Google Maps
+
+A free Chrome extension for local SEO: it numbers every Google Maps result by its rank, and puts each business's **Place ID**, **CID** and **review link** one click away.
+
+![Google Maps with PinHeat: a rank beside each result, and a card for the open business](docs/business.jpg)
+
+**Install:** Chrome Web Store listing in review (December 2026). Until then, [load it from source](#build-and-load-from-source). Page: [pinheat.com/chrome-extension](https://pinheat.com/chrome-extension?utm_source=github&utm_medium=readme&utm_campaign=chrome-extension)
+
+## What it adds to Google Maps
+
+- **Rank on every result.** A number beside each business: its position among the organic results. Sponsored listings never shift the count.
+- **Place ID and CID, one click.** Under each result and on any business you open. No page source, no API key.
+- **Review link and QR code.** The link that opens Google's review form for that business.
+- **Gap to the top 3.** The top 3's average reviews and rating next to the business's own.
+- **Export.** Download the list as CSV, or copy it straight into Google Sheets or Excel: rank, name, rating, reviews, category, address, phone, website, Place ID, CID, coordinates, Maps and review links.
+
+![A Google Maps search with PinHeat ranks and the top-3 card](docs/results.jpg)
+
+## Privacy
+
+It reads the Google Maps page you have open, in your browser, and nothing else. No API permissions, no network requests, no analytics, no storage beyond whether you minimised its card in that tab (sessionStorage). It runs only on Google Maps pages. Read [content.js](content.js): it's one file.
+
+## How the IDs are worked out
+
+Every Google Maps place URL carries a feature ID, `!1s0x<a>:0x<b>`. Both IDs come from it, with no request to Google:
+
+- **CID** = `b` as a decimal number.
+- **Place ID** = URL-safe base64 of the bytes `0a 12 09`, `a` as 8 little-endian bytes, `11`, `b` as 8 little-endian bytes.
+
+```js
+function ids(a, b) {
+  const le = (x) => { const o = []; for (let i = 0; i < 8; i++) { o.push(Number(x & 0xffn)); x >>= 8n; } return o; };
+  const A = BigInt(a), B = BigInt(b);
+  const bytes = [0x0a, 0x12, 0x09, ...le(A), 0x11, ...le(B)];
+  const placeId = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return { placeId, cid: B.toString() };
+}
+ids("0x872ba7f550d4fc09", "0xd010b3c1ba5d1ff5");
+// { placeId: "ChIJCfzUUPWnK4cR9R9dusGzENA", cid: "14992680804153106421" }
+```
+
+The review link is `https://search.google.com/local/writereview?placeid=<Place ID>`.
+
+## One list is one spot
+
+Google Maps ranks by distance from the searcher, so the list you see is ranked from where your map is. Each business card links to a free 3×3 geo-grid check on [PinHeat](https://pinheat.com/?utm_source=github&utm_medium=readme&utm_campaign=chrome-extension), which runs the same search from a grid of points around the business.
+
+## Build and load from source
+
+```sh
+./build.sh          # writes dist/ and pinheat-extension-<version>.zip
+```
+
+Then open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick `dist/`. Works in Chrome, Edge and Brave.
+
+## License
+
+MIT
