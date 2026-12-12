@@ -143,6 +143,14 @@
     .big.top { color: var(--top); }
     .insight { background: var(--soft); border-radius: 10px; padding: 9px 11px; font-size: 12.5px; }
     .insight b { font-weight: 600; }
+    .profile { display: grid; gap: 6px; }
+    .flag { background: var(--mid-bg); color: var(--mid); border-radius: 10px; padding: 8px 11px; font-size: 12.5px; }
+    .flag b { font-weight: 700; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+    .chip { font-size: 11.5px; line-height: 16px; padding: 2px 8px; border-radius: 999px; }
+    .chip.ok { background: var(--soft); color: var(--muted); }
+    .chip.ok::before { content: "✓ "; color: var(--top); font-weight: 700; }
+    .chip.miss { background: var(--mid-bg); color: var(--mid); font-weight: 500; }
     .ids { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 8px; margin: 0; font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
     .ids dt { color: var(--muted); }
     .ids dd { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -315,7 +323,17 @@
     const rv = [...main.querySelectorAll('[aria-label]')].map((n) => n.getAttribute("aria-label")).find((l) => /^\s*[\d.,\s]+\s+\S*review/i.test(l))
       || (main.innerText.match(/\d[.,]\d\s*\(\s*(\d[\d.,\s]*)\)/) || [])[1] || "";
     const inList = list.find((r) => r.cid === f.cid);
+    // Profile basics, read only once the info rows are on the page (the address row is the first): until then a
+    // missing row means "not loaded yet", not "not listed". Unclaimed = Google's own "Claim this business" link.
+    const loaded = !!main.querySelector('[data-item-id="address"]');
+    const profile = loaded ? {
+      website: !!main.querySelector('[data-item-id="authority"]'),
+      phone: !!main.querySelector('[data-item-id^="phone:tel:"]'),
+      hours: !!main.querySelector('[aria-label="Hours"], [aria-label*="open hours" i]'),
+      unclaimed: !!main.querySelector('a[data-item-id="merchant"]'),
+    } : null;
     return {
+      profile,
       ...f, ...(pinOf(location.href) || (inList && { lat: inList.lat, lng: inList.lng }) || {}),
       name, addr, city, cc, category, rating: rating || inList?.rating || 0, reviews: num(rv) || inList?.reviews || 0,
       rank: inList ? inList.rank : undefined, ad: inList ? inList.ad : false,
@@ -354,6 +372,15 @@
     setTimeout(() => { btn.textContent = was; }, 1400);
   }
 
+  /** What the listing shows: website, phone, hours, and whether anyone has claimed it. */
+  function profileCheck(pr) {
+    if (!pr) return null;
+    const chip = (ok, label) => el("li", { class: ok ? "chip ok" : "chip miss" }, ok ? label : `No ${label.toLowerCase()}`);
+    return el("div", { class: "profile" },
+      pr.unclaimed ? el("div", { class: "flag" }, el("b", {}, "Unclaimed."), " No one manages this listing on Google, so anyone can claim it.") : null,
+      el("ul", { class: "chips", "aria-label": "On the listing" }, chip(pr.website, "Website"), chip(pr.phone, "Phone"), chip(pr.hours, "Hours")));
+  }
+
   /** One plain sentence on how this business stacks up against the 3 that win this list. */
   function verdict(p) {
     const t = top3();
@@ -372,7 +399,7 @@
     const p = placeNow();
     const term = searchTerm();
     const mode = p ? "place" : list.length ? "list" : "";
-    const key = [min, mode, theme, p ? `${p.cid}|${p.rank}|${p.category}|${p.addr}|${p.reviews}` : `${list.length}|${term}|${top3().map((r) => r.cid).join()}`].join("|");
+    const key = [min, mode, theme, p ? `${p.cid}|${p.rank}|${p.category}|${p.addr}|${p.reviews}|${JSON.stringify(p.profile)}` : `${list.length}|${term}|${top3().map((r) => r.cid).join()}`].join("|");
     if (key === lastKey) return;
     lastKey = key;
     if (!mode) return host.remove();
@@ -398,6 +425,7 @@
             ? el("div", { class: "stat" }, el("span", { class: `big${p.rank <= 3 ? " top" : ""}` }, `#${p.rank}`), el("span", { class: "sub" }, `of ${organic().length} in this list, ads skipped`))
             : p.ad ? el("div", { class: "sub" }, "A paid placement in this list.") : null,
           verdict(p),
+          profileCheck(p.profile),
           el("a", { class: "btn", href: checkUrl(p, "card"), target: "_blank", rel: "noopener" }, "See its rank across the area"),
           el("div", { class: "note" }, "Free 3×3 grid on pinheat.com. No signup."),
           el("dl", { class: "ids" },

@@ -12,6 +12,7 @@ A free Chrome extension for local SEO: it numbers every Google Maps result by it
 - **Place ID and CID, one click.** Under each result and on any business you open. No page source, no API key.
 - **Review link and QR code.** The link that opens Google's review form for that business.
 - **Gap to the top 3.** The top 3's average reviews and rating next to the business's own.
+- **Profile check.** Whether the listing shows a website, phone and hours, and whether it is unclaimed (Google's own "Claim this business" link).
 - **Export.** Download the list as CSV, or copy it straight into Google Sheets or Excel: rank, name, rating, reviews, category, address, phone, website, Place ID, CID, coordinates, Maps and review links.
 
 ![A Google Maps search with PinHeat ranks and the top-3 card](docs/results.jpg)
