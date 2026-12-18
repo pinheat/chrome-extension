@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "PinHeat: Google Maps Rank, Place ID & Review Link",
+  "name": "PinHeat: Google Maps Rank, Categories, Place ID & Review Link",
   "short_name": "PinHeat",
-  "version": "1.1.0",
-  "description": "See each business's rank in Google Maps results. Copy its Place ID, CID and review link, or export the list with phones. Free.",
+  "version": "1.2.0",
+  "description": "See every business's rank and categories in Google Maps results. Copy Place ID, CID and review link, or export the list. Free.",
   "homepage_url": "https://pinheat.com/",
   "icons": {
     "16": "icons/16.png",

@@ -1,7 +1,10 @@
-// PinHeat for Google Maps. Reads only what the Maps page already shows; sends nothing anywhere.
+// PinHeat for Google Maps. Reads only what the Maps page already shows. It sends nothing unless you click "Show
+// categories": then the search words (or the business name) and the map spot go to pinheat.com, which looks up main
+// and extra categories with one Google Maps search through its data provider. No cookies, no account, no history.
 // - Results list: each result gets its organic rank (ads skipped) and one-click copies of its Place ID and CID.
 // - Floating card: for an open business, its rank in the list, how it compares with the top 3, its Place ID, CID
 //   and review link; for a list, the top 3's numbers and the whole list as CSV.
+// - Categories, on request: every business's main and extra categories (Maps shows only the main one).
 // Place ID and CID come from the feature id in each Maps link (!1s0x<a>:0x<b>): CID = b, and the Place ID is
 // base64url of the protobuf { 1: { 1: fixed64 a, 2: fixed64 b } }. Both match Google's own values.
 (() => {
@@ -115,11 +118,8 @@
       font-size: 12px; line-height: 16px; color: var(--muted); }
     .row > img { width: 14px; height: 14px; margin-right: 4px; }
     .row .adnote { margin-right: 6px; }
-      background: var(--soft); color: var(--text); font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; }
-    .rank img { width: 14px; height: 14px; }
-    .rank.top { background: var(--top-bg); color: var(--top); }
-    .rank.mid { background: var(--mid-bg); color: var(--mid); }
-    .rank.ad { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-weight: 600; }
+    .cats { position: relative; z-index: 2; margin: -8px 0 12px; padding: 0 var(--inset, 24px); font-size: 12px; line-height: 17px; color: var(--muted); }
+    .cats b { color: var(--text); font-weight: 600; }
     .q { border: 0; background: none; color: var(--muted); padding: 3px 6px; border-radius: 6px; cursor: pointer; text-decoration: none; white-space: nowrap; }
     .q:hover { background: var(--soft); color: var(--text); }
     .q[data-done] { color: var(--top); }
@@ -151,6 +151,14 @@
     .chip.ok { background: var(--soft); color: var(--muted); }
     .chip.ok::before { content: "✓ "; color: var(--top); font-weight: 700; }
     .chip.miss { background: var(--mid-bg); color: var(--mid); font-weight: 500; }
+    .chip.main { background: var(--top-bg); color: var(--top); font-weight: 600; }
+    .chip.cat { background: var(--soft); color: var(--text); }
+    .catbox { display: grid; gap: 6px; }
+    .catbox .lbl { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+    .tally { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; }
+    .tally li { display: flex; justify-content: space-between; gap: 8px; }
+    .tally li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tally .r { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .ids { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 8px; margin: 0; font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
     .ids dt { color: var(--muted); }
     .ids dd { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -273,7 +281,8 @@
     const inset = nr ? Math.max(16, Math.round(nr.left - ar.left)) : 24;
     // Level with the first line of the name (its line box is ~20px).
     const top = nr ? Math.round(nr.top - ar.top) : 16;
-    const key = `${r.cid}|${r.rank}|${r.website === "" ? 0 : 1}|${theme}|${inset}|${top}`;
+    const cs = catsOf(r.cid);
+    const key = `${r.cid}|${r.rank}|${r.website === "" ? 0 : 1}|${theme}|${inset}|${top}|${cs.join()}`;
     let h = article.querySelector(":scope > .pinheat-row");
     if (h && h.dataset.key === key) return;
     if (!h) {
@@ -287,7 +296,8 @@
     shade(h);
     const sep = () => el("span", { class: "dot", "aria-hidden": "true" }, "·");
     const cls = r.rank <= 3 ? "mark top" : r.rank <= 10 ? "mark mid" : "mark";
-    h.shadowRoot.replaceChildren(
+    // replaceChildren() writes null as the text "null": only real nodes go in.
+    h.shadowRoot.replaceChildren(...[
       r.ad ? null : el("span", { class: `${cls}${r.rank >= 100 ? " wide" : ""}`, style: `top:${top}px`, title: `PinHeat: #${r.rank} of the organic results in this list (ads skipped)`, "aria-label": `Rank ${r.rank}` }, String(r.rank)),
       el("div", { class: "row" },
         el("img", { src: LOGO, alt: "PinHeat", title: "PinHeat" }),
@@ -296,9 +306,44 @@
         copyBtn("q", "Place ID", r.placeId, `Copy Place ID: ${r.placeId}`), sep(),
         copyBtn("q", "CID", r.cid, `Copy CID: ${r.cid}`), sep(),
         el("a", { class: "q go", href: checkUrl(r, "list-row"), target: "_blank", rel: "noopener", title: "See where it ranks across the area: free 3×3 grid on pinheat.com" }, "Grid check ↗"),
+        cs.length ? [sep(), copyBtn("q", "Copy categories", cs.join(", "), "Copy its main and extra categories")] : null,
       ),
-    );
+      cs.length ? el("div", { class: "cats", title: "Main category first, then the extra ones (PinHeat)" }, el("b", {}, cs[0]), cs.length > 1 ? ` · ${cs.slice(1).join(" · ")}` : "") : null,
+    ].filter(Boolean));
   }
+
+  // ---------- Categories, on request ----------
+  // Maps shows a business's main category only. One click asks pinheat.com, which runs one Google Maps search from the
+  // spot on screen through its data provider and answers with each business's main and extra categories.
+  const cats = new Map(); // cid -> { category, extra }
+  let cat = { key: "", status: "", msg: "", rows: [] }; // status: "" | "loading" | "done" | "error"
+  /** The map's centre and zoom from the URL ("/@30.2672,-97.7431,13z"). */
+  function mapSpot() {
+    const m = location.pathname.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)z/);
+    return m ? { lat: Number(m[1]), lng: Number(m[2]), z: Math.round(Number(m[3])) } : null;
+  }
+  const catKey = (q, s) => (q && s ? `${q.toLowerCase()}|${s.lat.toFixed(3)}|${s.lng.toFixed(3)}|${s.z}` : "");
+  async function loadCats(q, spot) {
+    const key = catKey(q, spot);
+    if (!key || (cat.key === key && cat.status !== "error")) return;
+    cat = { key, status: "loading", msg: "", rows: [] };
+    lastKey = "";
+    render();
+    try {
+      const p = new URLSearchParams({ q, lat: String(spot.lat), lng: String(spot.lng), z: String(spot.z) });
+      const r = await fetch(`${SITE}/api/ext/categories?${p}`, { credentials: "omit" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "The lookup failed. Try again in a minute.");
+      for (const b of j.businesses || []) cats.set(String(b.cid), { category: b.category || "", extra: Array.isArray(b.extra) ? b.extra : [] });
+      if (cat.key === key) cat = { key, status: "done", msg: "", rows: Array.isArray(j.rows) ? j.rows : [], n: (j.businesses || []).length };
+    } catch (e) {
+      if (cat.key === key) cat = { key, status: "error", msg: e instanceof TypeError ? "Couldn't reach pinheat.com. Try again." : e.message, rows: [] };
+    }
+    lastKey = "";
+    tick();
+  }
+  const catsOf = (cid) => { const c = cats.get(cid); return c ? [c.category, ...c.extra].filter(Boolean) : []; };
+  const catNote = "Main and extra categories, from one Google Maps search by pinheat.com. Sends the search words and the map spot, nothing else.";
 
   // ---------- Floating card ----------
   const host = el("div", { id: "pinheat-card" });
@@ -381,6 +426,41 @@
       el("ul", { class: "chips", "aria-label": "On the listing" }, chip(pr.website, "Website"), chip(pr.phone, "Phone"), chip(pr.hours, "Hours")));
   }
 
+  /** All of a business's categories, looked up on a click (Maps shows the main one only). */
+  function placeCats(p) {
+    if (p.lat == null) return null;
+    // Searching its name from where it stands; at 17z Google's box is too tight and can come back empty, 14z finds it.
+    const spot = { lat: p.lat, lng: p.lng, z: 14 };
+    const mine = cat.key === catKey(p.name, spot);
+    const cs = catsOf(p.cid);
+    if (cs.length) return el("div", { class: "catbox" },
+      el("div", { class: "lbl" }, el("span", {}, `${cs.length} categor${cs.length === 1 ? "y" : "ies"}, main first`), copyBtn("q", "Copy", cs.join(", "), "Copy all its categories")),
+      el("ul", { class: "chips", "aria-label": "Categories" }, cs.map((c, i) => el("li", { class: i ? "chip cat" : "chip main" }, c))));
+    if (mine && cat.status === "loading") return el("div", { class: "sub" }, "Looking up its categories…");
+    if (mine && cat.status === "error") return el("div", { class: "flag" }, cat.msg);
+    if (mine && cat.status === "done") return el("div", { class: "sub" }, "PinHeat's search from this spot didn't return this business, so its categories are unknown.");
+    return el("div", { class: "catbox" },
+      el("button", { class: "btn ghost", type: "button", title: catNote, onclick: () => loadCats(p.name, spot) }, "Show all its categories"));
+  }
+
+  /** Categories across the list: the button, then the most used ones (each result shows its own under it). */
+  function listCats(term) {
+    const spot = mapSpot();
+    if (!term || !spot) return null;
+    const mine = cat.key === catKey(term, spot);
+    if (mine && cat.status === "loading") return el("div", { class: "sub" }, "Looking up categories…");
+    if (mine && cat.status === "error") return el("div", { class: "flag" }, cat.msg);
+    if (mine && cat.status === "done" && cat.rows.length) {
+      const tagged = list.filter((r) => cats.has(r.cid)).length;
+      return el("div", { class: "catbox" },
+        el("div", { class: "lbl" }, el("span", {}, `Most used categories, top ${cat.n}`), el("span", {}, "main / extra")),
+        el("ol", { class: "tally", "aria-label": "Most used categories" }, cat.rows.slice(0, 6).map((x) =>
+          el("li", {}, el("span", { title: x.name }, x.name), el("span", { class: "r" }, `${x.main} / ${x.extra}`)))),
+        el("div", { class: "sub" }, `Each result's own categories are under it (${tagged} of ${list.length} matched).`));
+    }
+    return el("button", { class: "btn ghost", type: "button", title: catNote, onclick: () => loadCats(term, spot) }, "Show everyone's categories");
+  }
+
   /** One plain sentence on how this business stacks up against the 3 that win this list. */
   function verdict(p) {
     const t = top3();
@@ -399,7 +479,7 @@
     const p = placeNow();
     const term = searchTerm();
     const mode = p ? "place" : list.length ? "list" : "";
-    const key = [min, mode, theme, p ? `${p.cid}|${p.rank}|${p.category}|${p.addr}|${p.reviews}|${JSON.stringify(p.profile)}` : `${list.length}|${term}|${top3().map((r) => r.cid).join()}`].join("|");
+    const key = [min, mode, theme, cat.key, cat.status, cats.size, p ? `${p.cid}|${p.rank}|${p.category}|${p.addr}|${p.reviews}|${JSON.stringify(p.profile)}` : `${list.length}|${term}|${top3().map((r) => r.cid).join()}|${catKey(term, mapSpot())}`].join("|");
     if (key === lastKey) return;
     lastKey = key;
     if (!mode) return host.remove();
@@ -425,6 +505,7 @@
             ? el("div", { class: "stat" }, el("span", { class: `big${p.rank <= 3 ? " top" : ""}` }, `#${p.rank}`), el("span", { class: "sub" }, `of ${organic().length} in this list, ads skipped`))
             : p.ad ? el("div", { class: "sub" }, "A paid placement in this list.") : null,
           verdict(p),
+          placeCats(p),
           profileCheck(p.profile),
           el("a", { class: "btn", href: checkUrl(p, "card"), target: "_blank", rel: "noopener" }, "See its rank across the area"),
           el("div", { class: "note" }, "Free 3×3 grid on pinheat.com. No signup."),
@@ -449,6 +530,7 @@
         t.length ? el("ol", { class: "lead", "aria-label": "Top 3" },
           t.map((r) => el("li", {}, el("span", { class: "n" }, `#${r.rank}`), el("span", { title: r.name }, r.name), el("span", { class: "r" }, r.reviews ? `${fmt(r.reviews)} rev.` : "")))) : null,
         t.length === 3 && barOf(t) ? el("div", { class: "insight" }, "To break into this top 3, the bar is about ", el("b", {}, `${fmt(barOf(t))} reviews`), ` at ${starsOf(t).toFixed(1)}★.`) : null,
+        listCats(term),
         el("div", { class: "pair" },
           el("button", { class: "btn ghost", type: "button", title: "A .csv file with rank, name, rating, reviews, category, address, phone, website, IDs and links", onclick: (e) => download(e.currentTarget) }, "Download CSV"),
           el("button", { class: "btn ghost", type: "button", title: "Copies the same table, ready to paste into Google Sheets or Excel", onclick: (e) => copy(tsv(), e.currentTarget) }, "Copy for Sheets")),
@@ -463,5 +545,8 @@
   const tick = () => { timer = 0; try { readTheme(); rankList(); render(); } catch (e) { console.warn("[pinheat]", e); } };
   const later = () => { if (!timer) timer = setTimeout(tick, 250); };
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  // Maps writes the map position into the URL without touching the page (the map is a canvas): check it each second.
+  let href = location.href;
+  setInterval(() => { if (location.href !== href) { href = location.href; later(); } }, 1000);
   tick();
 })();

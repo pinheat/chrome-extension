@@ -4,7 +4,7 @@ A free Chrome extension for local SEO: it numbers every Google Maps result by it
 
 ![Google Maps with PinHeat: a rank beside each result, and a card for the open business](docs/business.jpg)
 
-**Install:** Chrome Web Store listing in review (December 2026). Until then, [load it from source](#build-and-load-from-source). Page: [pinheat.com/chrome-extension](https://pinheat.com/chrome-extension?utm_source=github&utm_medium=readme&utm_campaign=chrome-extension)
+**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/pinheat-google-maps-rank/pioohaggcjoijnpjohbcmfimohiohaga), or [load it from source](#build-and-load-from-source). Page: [pinheat.com/chrome-extension](https://pinheat.com/chrome-extension?utm_source=github&utm_medium=readme&utm_campaign=chrome-extension)
 
 ## What it adds to Google Maps
 
@@ -12,6 +12,7 @@ A free Chrome extension for local SEO: it numbers every Google Maps result by it
 - **Place ID and CID, one click.** Under each result and on any business you open. No page source, no API key.
 - **Review link and QR code.** The link that opens Google's review form for that business.
 - **Gap to the top 3.** The top 3's average reviews and rating next to the business's own.
+- **Categories, on request.** Click Show categories to see every business's main and extra Google categories.
 - **Profile check.** Whether the listing shows a website, phone and hours, and whether it is unclaimed (Google's own "Claim this business" link).
 - **Export.** Download the list as CSV, or copy it straight into Google Sheets or Excel: rank, name, rating, reviews, category, address, phone, website, Place ID, CID, coordinates, Maps and review links.
 
@@ -19,7 +20,7 @@ A free Chrome extension for local SEO: it numbers every Google Maps result by it
 
 ## Privacy
 
-It reads the Google Maps page you have open, in your browser, and nothing else. No API permissions, no network requests, no analytics, no storage beyond whether you minimised its card in that tab (sessionStorage). It runs only on Google Maps pages. Read [content.js](content.js): it's one file.
+It reads the Google Maps page you have open, in your browser. It sends nothing unless you click **Show categories**: then the search words and the map spot go to pinheat.com, which runs that one Google Maps search and returns each business's categories. No cookies are sent with it and no account is needed. pinheat.com keeps the search words and a hashed IP, to cap use; there is no analytics. Storage: only whether you minimised its card in that tab (sessionStorage). It runs only on Google Maps pages. Read [content.js](content.js): it's one file.
 
 ## How the IDs are worked out
 
